@@ -1,0 +1,16 @@
+{
+  "functions": {
+    "api/parse-questions.ts": {
+      "maxDuration": 60
+    },
+    "api/grade.ts": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

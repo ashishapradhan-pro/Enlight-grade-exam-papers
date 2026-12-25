@@ -54,6 +54,16 @@ async function readJsonSafe<T>(res: Response): Promise<T & { error?: string }> {
   try {
     return JSON.parse(text) as T & { error?: string };
   } catch {
+    if (res.status === 404) {
+      throw new Error(
+        'Grading API endpoint not found (404). Make sure the server/Vercel serverless functions under /api/ are deployed.',
+      );
+    }
+    if (res.status === 413) {
+      throw new Error(
+        'The uploaded files are too large for a single request. Try uploading fewer pages per student or a smaller PDF.',
+      );
+    }
     throw new Error(
       res.ok
         ? 'Received an unexpected response from the server.'
@@ -198,8 +208,8 @@ export default function App() {
     setUploadError(null);
     const arr = Array.from(fileList);
     try {
-      const processed = await Promise.all(arr.map((f) => processUploadedFile(f)));
-      setQuestionFiles((prev) => [...prev, ...processed]);
+      const processedGroups = await Promise.all(arr.map((f) => processUploadedFile(f)));
+      setQuestionFiles((prev) => [...prev, ...processedGroups.flat()]);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Could not load question paper file.');
     }
@@ -218,23 +228,29 @@ export default function App() {
       setUploadError(null);
       const arr = Array.from(fileList);
       try {
-        const processed = await Promise.all(arr.map((f) => processUploadedFile(f)));
-        if (processed.length === 0) return;
+        const processedGroups = await Promise.all(
+          arr.map(async (f) => ({
+            originalName: f.name,
+            files: await processUploadedFile(f),
+          })),
+        );
+        const flatFiles = processedGroups.flatMap((g) => g.files);
+        if (flatFiles.length === 0) return;
 
         if (groupAsOne) {
-          const baseName = cleanStudentNameFromFilename(processed[0].name);
+          const baseName = cleanStudentNameFromFilename(processedGroups[0].originalName);
           const nextSub: StudentSubmission = {
             id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             studentName: baseName,
-            files: processed,
+            files: flatFiles,
             status: 'queued',
           };
           setSubmissions((prev) => [...prev, nextSub]);
         } else {
-          const newSubs: StudentSubmission[] = processed.map((file, idx) => ({
+          const newSubs: StudentSubmission[] = processedGroups.map((group, idx) => ({
             id: `sub-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-            studentName: cleanStudentNameFromFilename(file.name),
-            files: [file],
+            studentName: cleanStudentNameFromFilename(group.originalName),
+            files: group.files,
             status: 'queued',
           }));
           setSubmissions((prev) => [...prev, ...newSubs]);
@@ -251,11 +267,12 @@ export default function App() {
       setUploadError(null);
       const arr = Array.from(fileList);
       try {
-        const processed = await Promise.all(arr.map((f) => processUploadedFile(f)));
+        const processedGroups = await Promise.all(arr.map((f) => processUploadedFile(f)));
+        const flat = processedGroups.flat();
         setSubmissions((prev) =>
           prev.map((sub) =>
             sub.id === submissionId
-              ? { ...sub, files: [...sub.files, ...processed], status: 'queued', error: undefined }
+              ? { ...sub, files: [...sub.files, ...flat], status: 'queued', error: undefined }
               : sub,
           ),
         );
@@ -308,11 +325,11 @@ export default function App() {
       const qProcessed = await processUploadedFile(bundle.questionFile);
       const sProcessed: StudentSubmission[] = await Promise.all(
         bundle.answerFiles.map(async (item, idx) => {
-          const processedFile = await processUploadedFile(item.file);
+          const processedFiles = await processUploadedFile(item.file);
           return {
             id: `sample-${Date.now()}-${idx}`,
             studentName: item.studentName,
-            files: [processedFile],
+            files: processedFiles,
             status: 'queued' as const,
           };
         }),
@@ -320,7 +337,7 @@ export default function App() {
 
       revokeFilePreviews(questionFiles);
       submissions.forEach((s) => revokeFilePreviews(s.files));
-      setQuestionFiles([qProcessed]);
+      setQuestionFiles(qProcessed);
       setSubmissions(sProcessed);
       setOptions({
         strictness: 'standard',
