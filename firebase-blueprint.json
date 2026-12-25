@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile for an authenticated Enlight teacher account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Teacher display name shown in the interface."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Private account email address (PII restricted to owner)."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google.com", "password"],
+          "description": "Authentication provider used to sign in."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "authProvider", "createdAt", "updatedAt"]
+    },
+    "GradingSession": {
+      "title": "GradingSession",
+      "description": "Saved exam grading report including canonical rubric and student evaluations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning teacher."
+        },
+        "examTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Display title of the graded exam."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Detected or assigned subject name."
+        },
+        "strictness": {
+          "type": "string",
+          "enum": ["encouraging", "standard", "strict"],
+          "description": "Grading strictness policy applied to this assessment."
+        },
+        "teacherNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "Optional teacher rubric instructions."
+        },
+        "rubric": {
+          "type": "object",
+          "description": "Parsed canonical question paper rubric map."
+        },
+        "results": {
+          "type": "array",
+          "description": "Graded student reports (bounded to 100 entries)."
+        },
+        "studentCount": {
+          "type": "number",
+          "description": "Count of graded student submissions."
+        },
+        "averagePct": {
+          "type": "number",
+          "description": "Class average percentage between 0 and 100."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the grading session was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the grading session was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "examTitle",
+        "subject",
+        "strictness",
+        "teacherNotes",
+        "rubric",
+        "results",
+        "studentCount",
+        "averagePct",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private teacher profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GradingSession" },
+      "description": "Teacher-owned graded exam sessions and reports."
+    }
+  }
+}

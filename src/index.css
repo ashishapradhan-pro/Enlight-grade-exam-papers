@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #F8F8F6;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F2F1EC;
+  --color-rule: #E4E2DC;
+  --color-rule-strong: #CFCCC3;
+  --color-ink: #18181B;
+  --color-ink-secondary: #52525B;
+  --color-ink-muted: #71717A;
+  --color-accent: #1E3A8A;
+  --color-accent-hover: #172E6E;
+  --color-accent-soft: #EEF2FA;
+
+  --color-correct: #166534;
+  --color-correct-soft: #F0F9F3;
+  --color-correct-border: #C4E3CD;
+
+  --color-partial: #92400E;
+  --color-partial-soft: #FDF8EC;
+  --color-partial-border: #ECD6A4;
+
+  --color-incorrect: #991B1B;
+  --color-incorrect-soft: #FDF2F2;
+  --color-incorrect-border: #ECC5C5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, select, input, textarea {
+    outline-color: var(--color-accent);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth print styles for browser-based documentation printing */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #18181b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-break-before {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-full-width {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

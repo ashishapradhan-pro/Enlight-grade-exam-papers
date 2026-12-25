@@ -1,0 +1,6 @@
+{
+  "name": "Enlight grade exam papers",
+  "description": "Upload question papers and multiple student answer sheets to generate teacher-style grading, detailed corrections, a ranked leaderboard, and downloadable documentation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
