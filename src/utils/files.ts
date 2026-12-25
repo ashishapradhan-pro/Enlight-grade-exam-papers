@@ -87,8 +87,10 @@ async function compressImageFile(file: File): Promise<{ base64: string; mimeType
 async function renderPdfToCompressedPages(file: File): Promise<UploadedPaperFile[] | null> {
   try {
     const pdfjsLib = await import('pdfjs-dist');
-    const workerModule = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+      'pdfjs-dist/build/pdf.worker.min.mjs',
+      import.meta.url,
+    ).toString();
 
     const buffer = await file.arrayBuffer();
     const loadingTask = pdfjsLib.getDocument({ data: buffer });

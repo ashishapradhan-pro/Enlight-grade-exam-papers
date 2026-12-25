@@ -156,7 +156,7 @@ export function mapGeminiError(err: unknown): { status: number; message: string 
   };
 }
 
-async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
+async function withRetry<T>(fn: () => Promise<T>, maxRetries = 1): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -164,12 +164,11 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
-      const isRetryable = /429|500|502|503|504|temporarily|overloaded|fetch failed/i.test(msg);
+      const isRetryable = /429|502|503|temporarily|overloaded/i.test(msg);
       if (!isRetryable || attempt === maxRetries) {
         throw err;
       }
-      const delayMs = 900 * Math.pow(2, attempt);
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await new Promise((resolve) => setTimeout(resolve, 400));
     }
   }
   throw lastError;
@@ -354,11 +353,11 @@ export async function parseQuestionPaper(body: {
   contentBlocks.push({
     type: 'text',
     text: [
-      'Analyze this question paper thoroughly and extract every distinct gradable question (splitting sub-parts like 1a, 1b into separate entries when they carry separate marks or distinct answers).',
-      'If explicit mark allocations are not printed on the paper, assign fair, realistic academic marks proportional to difficulty.',
+      'Extract every distinct gradable question (split sub-parts like 1a, 1b when they carry separate marks).',
+      'If marks are not printed, assign fair marks proportional to difficulty.',
+      'Keep expectedKeyPoints (2-4 short bullets), modelAnswer (1-2 concise sentences), and markingCriteria (1 short sentence) compact and accurate.',
       customExamTitle ? `Preferred exam title: ${customExamTitle}` : '',
       teacherNotes ? `Teacher instructions/rubric notes: ${teacherNotes}` : '',
-      'Return a complete, accurate rubric JSON object with expectedKeyPoints, a concise modelAnswer, and partial-credit markingCriteria for every question.',
     ]
       .filter(Boolean)
       .join('\n'),
@@ -370,9 +369,9 @@ export async function parseQuestionPaper(body: {
       model: 'gemini-helium',
       input: contentBlocks,
       system_instruction:
-        'You are an experienced academic examiner preparing an official marking scheme. Transcribe questions faithfully, infer clean labels (Q1, Q2, or 1a, 1b), ensure marks are positive numbers, and write clear reference answers.',
+        'You are an academic examiner creating a concise, accurate marking scheme JSON. Keep descriptions brief and faithful to the paper.',
       generation_config: {
-        thinking_level: 'medium',
+        thinking_level: 'minimal',
       },
       response_format: {
         type: 'text',
@@ -501,8 +500,8 @@ export async function gradeStudentSubmission(body: {
       `Exam: ${rubric.examTitle} (${rubric.subject})`,
       `Grading policy: ${STRICTNESS_GUIDANCE[strictness]}`,
       teacherNotes ? `Additional teacher notes: ${teacherNotes}` : '',
-      'Return an entry in `questions` for EVERY single `questionId` listed in the canonical rubric below (in the exact same order). Do NOT omit unanswered questions—mark them with status "unanswered", awardedMarks 0, and provide the model answer and study correction.',
-      'For handwritten or photographed sheets, read every visible line carefully, transcribe the student work faithfully, and verify arithmetic, algebra, units, definitions, and spelling/clarity as appropriate.',
+      'Return an entry in `questions` for EVERY `questionId` in the rubric below in the same order. Mark blank/missing answers as status "unanswered" with 0 marks.',
+      'Be accurate and concise: keep studentAnswerTranscript faithful, teacherFeedback 1-2 sentences, corrections short and specific, and modelAnswer brief.',
       '',
       'CANONICAL RUBRIC:',
       rubricText,
@@ -517,9 +516,9 @@ export async function gradeStudentSubmission(body: {
       model: 'gemini-helium',
       input: contentBlocks,
       system_instruction:
-        'You are a thoughtful, thorough, and fair teacher grading a student exam paper. Give clear, human, encouraging-yet-honest feedback. Every deduction must be explicitly explained with concrete corrections showing the student exactly how to fix their answer. Never invent student text that is not on the page. Always stay strictly within each question maxMarks.',
+        'You are a fair, thorough teacher grading an exam paper. Explain every deduction clearly with concrete corrections. Never invent student text. Stay strictly within each question maxMarks. Keep responses crisp and concise.',
       generation_config: {
-        thinking_level: 'high',
+        thinking_level: 'low',
       },
       response_format: {
         type: 'text',

@@ -64,6 +64,11 @@ async function readJsonSafe<T>(res: Response): Promise<T & { error?: string }> {
         'The uploaded files are too large for a single request. Try uploading fewer pages per student or a smaller PDF.',
       );
     }
+    if (res.status === 504) {
+      throw new Error(
+        'The server timed out (504) while processing the paper. Please try again—large multi-page scans may take fewer pages per batch.',
+      );
+    }
     throw new Error(
       res.ok
         ? 'Received an unexpected response from the server.'
@@ -361,7 +366,6 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          questionPaperFiles: qpFiles.map(stripFileForRequest),
           studentSubmission: {
             id: sub.id,
             studentName: sub.studentName.trim() || 'Student Submission',
