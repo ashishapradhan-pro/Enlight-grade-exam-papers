@@ -63,7 +63,8 @@ export interface GradedStudentReport {
   totalAwarded: number;
   totalPossible: number;
   percentage: number;
-  letterGrade: string;
+  letterGrade?: string;
+  gradeLabel?: string;
   summaryRemark: string;
   strengths: string[];
   areasToImprove: string[];
@@ -124,7 +125,14 @@ export interface ClassSummaryStats {
   lowestScore: number;
   lowestPct: number;
   passRatePct: number;
-  distribution: { label: string; range: string; count: number }[];
+  distribution: {
+    label: string;
+    grade: string;
+    division: string;
+    range: string;
+    description: string;
+    count: number;
+  }[];
   questionMetrics: QuestionClassMetric[];
   ranked: RankedStudentEntry[];
 }

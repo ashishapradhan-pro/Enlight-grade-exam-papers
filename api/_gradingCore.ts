@@ -174,20 +174,6 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 1): Promise<T> {
   throw lastError;
 }
 
-function computeLetterGrade(pct: number): string {
-  if (pct >= 93) return 'A';
-  if (pct >= 90) return 'A-';
-  if (pct >= 87) return 'B+';
-  if (pct >= 83) return 'B';
-  if (pct >= 80) return 'B-';
-  if (pct >= 77) return 'C+';
-  if (pct >= 73) return 'C';
-  if (pct >= 70) return 'C-';
-  if (pct >= 67) return 'D+';
-  if (pct >= 60) return 'D';
-  return 'F';
-}
-
 function clampMarks(awarded: number, maxMarks: number): number {
   const num = Number.isFinite(awarded) ? awarded : 0;
   const clamped = Math.max(0, Math.min(maxMarks, num));
@@ -598,6 +584,18 @@ export async function gradeStudentSubmission(body: {
   const totalAwarded = Math.round(mergedQuestions.reduce((sum, q) => sum + q.awardedMarks, 0) * 10) / 10;
   const percentage = totalPossible > 0 ? Math.round((totalAwarded / totalPossible) * 1000) / 10 : 0;
 
+  // Percentage-based grades (never based on raw total marks)
+  const { letterGrade, gradeLabel } =
+    percentage >= 75
+      ? { letterGrade: 'A', gradeLabel: 'Distinction' }
+      : percentage >= 60
+        ? { letterGrade: 'B', gradeLabel: 'First Class' }
+        : percentage >= 45
+          ? { letterGrade: 'C', gradeLabel: 'Second Class' }
+          : percentage >= 35
+            ? { letterGrade: 'D', gradeLabel: 'Pass Class' }
+            : { letterGrade: 'E', gradeLabel: 'Fail' };
+
   const cleanDetectedName = (graded.detectedName || '').trim();
   const looksGeneric = /^(answer|sheet|paper|page|scan|img|image|photo|doc|document|submission|student\s*\d+)/i.test(
     submission.studentName,
@@ -614,7 +612,8 @@ export async function gradeStudentSubmission(body: {
       totalAwarded,
       totalPossible,
       percentage,
-      letterGrade: computeLetterGrade(percentage),
+      letterGrade,
+      gradeLabel,
       summaryRemark: (graded.summaryRemark || '').trim(),
       strengths: Array.isArray(graded.strengths) ? graded.strengths.filter(Boolean) : [],
       areasToImprove: Array.isArray(graded.areasToImprove) ? graded.areasToImprove.filter(Boolean) : [],

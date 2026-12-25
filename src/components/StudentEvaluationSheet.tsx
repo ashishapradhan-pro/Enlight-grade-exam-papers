@@ -10,6 +10,7 @@ import type {
 import {
   formatPercent,
   formatScore,
+  getGradeFromPercentage,
   statusMeta,
 } from '../utils/grading';
 import { downloadHtmlReport, downloadPdfReport } from '../utils/exporters';
@@ -42,6 +43,8 @@ export function StudentEvaluationSheet({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftMarks, setDraftMarks] = useState<string>('');
   const [draftFeedback, setDraftFeedback] = useState<string>('');
+
+  const gradeBand = getGradeFromPercentage(report.percentage);
 
   const filteredQuestions =
     filter === 'all'
@@ -95,8 +98,16 @@ export function StudentEvaluationSheet({
               </span>
             </div>
             <p className="mt-1.5 font-mono text-xs text-[#52525B] tabular-nums">
-              {formatPercent(report.percentage)} · Grade {report.letterGrade}
+              {formatPercent(report.percentage)} ·{' '}
+              <span className={`font-semibold ${gradeBand.textClass}`}>
+                Grade {gradeBand.grade} ({gradeBand.division})
+              </span>
             </p>
+            {gradeBand.grade === 'E' && (
+              <p className="mt-0.5 text-[11px] text-[#991B1B]">
+                Needs re-exam or supplementary test
+              </p>
+            )}
           </div>
         </div>
       </header>

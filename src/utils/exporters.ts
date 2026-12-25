@@ -9,6 +9,8 @@ import {
   formatDateReadable,
   formatPercent,
   formatScore,
+  getGradeFromPercentage,
+  GRADE_SCALE,
   slugifyFilename,
 } from './grading';
 
@@ -75,6 +77,7 @@ export function downloadCsvReport(session: GradingSession, stats: ClassSummarySt
     'Max Marks',
     'Percentage',
     'Grade',
+    'Classification',
     'Correct',
     'Partial',
     'Needs Correction',
@@ -84,6 +87,7 @@ export function downloadCsvReport(session: GradingSession, stats: ClassSummarySt
   ];
 
   const rows = stats.ranked.map((entry) => {
+    const gradeBand = getGradeFromPercentage(entry.report.percentage);
     const qScores = session.rubric.questions.map((rq) => {
       const found = entry.report.questions.find((q) => q.questionId === rq.id);
       return found ? formatScore(found.awardedMarks) : '0';
@@ -94,7 +98,8 @@ export function downloadCsvReport(session: GradingSession, stats: ClassSummarySt
       formatScore(entry.report.totalAwarded),
       formatScore(entry.report.totalPossible),
       `${entry.report.percentage.toFixed(1)}%`,
-      entry.report.letterGrade,
+      `Grade ${gradeBand.grade}`,
+      gradeBand.division,
       entry.correctCount,
       entry.partialCount,
       entry.incorrectCount,
@@ -124,15 +129,22 @@ export function downloadMarkdownReport(session: GradingSession, stats: ClassSumm
   lines.push(`- **Class Average:** ${formatScore(stats.averageScore)} / ${formatScore(stats.totalPossible)} (${formatPercent(stats.averagePct)})`);
   lines.push(`- **Median Score:** ${formatPercent(stats.medianPct)}`);
   lines.push(`- **Highest Score:** ${formatScore(stats.highestScore)} / ${formatScore(stats.totalPossible)} (${formatPercent(stats.highestPct)})`);
-  lines.push(`- **Pass Rate (≥ 60%):** ${formatPercent(stats.passRatePct)}`);
+  lines.push(`- **Pass Rate (≥ 35%):** ${formatPercent(stats.passRatePct)}`);
+  lines.push('');
+  lines.push('### Percentage-Based Grading Scale');
+  lines.push('');
+  for (const band of GRADE_SCALE) {
+    lines.push(`- **${band.range}** – Grade ${band.grade} / ${band.division} (${band.description})`);
+  }
   lines.push('');
   lines.push('## Class Leaderboard');
   lines.push('');
   lines.push('| Rank | Student | Score | Percentage | Grade | Correct | Partial | Needs Correction |');
-  lines.push('| :--- | :--- | ---: | ---: | :---: | ---: | ---: | ---: |');
+  lines.push('| :--- | :--- | ---: | ---: | :--- | ---: | ---: | ---: |');
   for (const entry of stats.ranked) {
+    const gradeBand = getGradeFromPercentage(entry.report.percentage);
     lines.push(
-      `| ${entry.isTied ? `=${entry.rank}` : entry.rank} | ${entry.report.studentName} | ${formatScore(entry.report.totalAwarded)} / ${formatScore(entry.report.totalPossible)} | ${formatPercent(entry.report.percentage)} | ${entry.report.letterGrade} | ${entry.correctCount} | ${entry.partialCount} | ${entry.incorrectCount} |`,
+      `| ${entry.isTied ? `=${entry.rank}` : entry.rank} | ${entry.report.studentName} | ${formatScore(entry.report.totalAwarded)} / ${formatScore(entry.report.totalPossible)} | ${formatPercent(entry.report.percentage)} | Grade ${gradeBand.grade} (${gradeBand.division}) | ${entry.correctCount} | ${entry.partialCount} | ${entry.incorrectCount} |`,
     );
   }
   lines.push('');
@@ -150,7 +162,8 @@ export function downloadMarkdownReport(session: GradingSession, stats: ClassSumm
   lines.push('');
   for (const entry of stats.ranked) {
     const r = entry.report;
-    lines.push(`### ${entry.rank}. ${r.studentName} — ${formatScore(r.totalAwarded)} / ${formatScore(r.totalPossible)} (${formatPercent(r.percentage)}, Grade ${r.letterGrade})`);
+    const gradeBand = getGradeFromPercentage(r.percentage);
+    lines.push(`### ${entry.rank}. ${r.studentName} — ${formatScore(r.totalAwarded)} / ${formatScore(r.totalPossible)} (${formatPercent(r.percentage)} · Grade ${gradeBand.grade} / ${gradeBand.division})`);
     lines.push('');
     lines.push(r.summaryRemark);
     lines.push('');
@@ -233,6 +246,7 @@ export async function downloadHtmlReport(
     : `
       <section id="leaderboard" class="section">
         <h2>02. Class Leaderboard</h2>
+        <p class="meta" style="margin-bottom:14px;">Percentage-based grades: 75%+ Grade A (Distinction) · 60–74% Grade B (First Class) · 45–59% Grade C (Second Class) · 35–44% Grade D (Pass Class) · Below 35% Grade E (Fail).</p>
         <table>
           <thead>
             <tr>
@@ -240,7 +254,7 @@ export async function downloadHtmlReport(
               <th>Student</th>
               <th class="num">Score</th>
               <th class="num">Percent</th>
-              <th class="center">Grade</th>
+              <th>Grade</th>
               <th class="num">Correct</th>
               <th class="num">Partial</th>
               <th class="num">Missed</th>
@@ -248,19 +262,20 @@ export async function downloadHtmlReport(
           </thead>
           <tbody>
             ${stats.ranked
-              .map(
-                (entry) => `
+              .map((entry) => {
+                const gradeBand = getGradeFromPercentage(entry.report.percentage);
+                return `
               <tr>
                 <td class="mono">${entry.isTied ? `=${entry.rank}` : entry.rank}</td>
                 <td><a href="#student-${escapeHtml(entry.report.submissionId)}">${escapeHtml(entry.report.studentName)}</a></td>
                 <td class="num mono">${formatScore(entry.report.totalAwarded)} / ${formatScore(entry.report.totalPossible)}</td>
                 <td class="num mono">${formatPercent(entry.report.percentage)}</td>
-                <td class="center mono">${escapeHtml(entry.report.letterGrade)}</td>
+                <td><strong>Grade ${gradeBand.grade}</strong> <span style="color:#71717A;font-size:12px;">(${gradeBand.division})</span></td>
                 <td class="num mono">${entry.correctCount}</td>
                 <td class="num mono">${entry.partialCount}</td>
                 <td class="num mono">${entry.incorrectCount + entry.unansweredCount}</td>
-              </tr>`,
-              )
+              </tr>`;
+              })
               .join('')}
           </tbody>
         </table>
@@ -297,6 +312,7 @@ export async function downloadHtmlReport(
   const studentsHtml = entries
     .map((entry) => {
       const r = entry.report;
+      const gradeBand = getGradeFromPercentage(r.percentage);
       return `
       <section id="student-${escapeHtml(r.submissionId)}" class="section student-sheet">
         <div class="student-header">
@@ -306,7 +322,7 @@ export async function downloadHtmlReport(
           </div>
           <div class="score-box">
             <div class="score-main mono">${formatScore(r.totalAwarded)} <span>/ ${formatScore(r.totalPossible)}</span></div>
-            <div class="score-sub mono">${formatPercent(r.percentage)} · Grade ${escapeHtml(r.letterGrade)}</div>
+            <div class="score-sub mono">${formatPercent(r.percentage)} · Grade ${gradeBand.grade} (${gradeBand.division})</div>
           </div>
         </div>
         <p class="remark">${escapeHtml(r.summaryRemark)}</p>
@@ -438,7 +454,7 @@ export async function downloadHtmlReport(
               <div><div class="kpi-label">Students Graded</div><div class="kpi-val mono">${stats.studentCount}</div></div>
               <div><div class="kpi-label">Class Average</div><div class="kpi-val mono">${formatPercent(stats.averagePct)}</div></div>
               <div><div class="kpi-label">Highest Score</div><div class="kpi-val mono">${formatScore(stats.highestScore)} / ${formatScore(stats.totalPossible)}</div></div>
-              <div><div class="kpi-label">Pass Rate (≥ 60%)</div><div class="kpi-val mono">${formatPercent(stats.passRatePct)}</div></div>
+              <div><div class="kpi-label">Pass Rate (≥ 35%)</div><div class="kpi-val mono">${formatPercent(stats.passRatePct)}</div></div>
             </div>`
       }
     </header>
@@ -540,7 +556,7 @@ export async function downloadPdfReport(
       { label: 'Class Average', value: `${formatScore(stats.averageScore)} / ${formatScore(stats.totalPossible)} (${formatPercent(stats.averagePct)})` },
       { label: 'Median Score', value: formatPercent(stats.medianPct) },
       { label: 'Highest Score', value: `${formatScore(stats.highestScore)} / ${formatScore(stats.totalPossible)} (${formatPercent(stats.highestPct)})` },
-      { label: 'Pass Rate (>= 60%)', value: formatPercent(stats.passRatePct) },
+      { label: 'Pass Rate (>= 35%)', value: formatPercent(stats.passRatePct) },
     ];
     const colW = contentWidth / 4;
     kpis.forEach((kpi, idx) => {
@@ -567,20 +583,23 @@ export async function downloadPdfReport(
       startY: y,
       margin: { left: margin, right: margin },
       head: [['Rank', 'Student', 'Score', '%', 'Grade', 'Correct', 'Partial', 'Missed']],
-      body: stats.ranked.map((entry) => [
-        entry.isTied ? `=${entry.rank}` : String(entry.rank),
-        entry.report.studentName,
-        `${formatScore(entry.report.totalAwarded)} / ${formatScore(entry.report.totalPossible)}`,
-        formatPercent(entry.report.percentage),
-        entry.report.letterGrade,
-        String(entry.correctCount),
-        String(entry.partialCount),
-        String(entry.incorrectCount + entry.unansweredCount),
-      ]),
+      body: stats.ranked.map((entry) => {
+        const gradeBand = getGradeFromPercentage(entry.report.percentage);
+        return [
+          entry.isTied ? `=${entry.rank}` : String(entry.rank),
+          entry.report.studentName,
+          `${formatScore(entry.report.totalAwarded)} / ${formatScore(entry.report.totalPossible)}`,
+          formatPercent(entry.report.percentage),
+          `Grade ${gradeBand.grade} (${gradeBand.division})`,
+          String(entry.correctCount),
+          String(entry.partialCount),
+          String(entry.incorrectCount + entry.unansweredCount),
+        ];
+      }),
       styles: {
         font: 'helvetica',
-        fontSize: 9,
-        cellPadding: 6,
+        fontSize: 8.5,
+        cellPadding: 5.5,
         textColor: [24, 24, 27],
         lineColor: [228, 226, 220],
         lineWidth: 0.5,
@@ -591,10 +610,9 @@ export async function downloadPdfReport(
         fontStyle: 'bold',
       },
       columnStyles: {
-        0: { halign: 'center', cellWidth: 40 },
+        0: { halign: 'center', cellWidth: 36 },
         2: { halign: 'right' },
         3: { halign: 'right' },
-        4: { halign: 'center' },
         5: { halign: 'right' },
         6: { halign: 'right' },
         7: { halign: 'right' },
@@ -672,12 +690,22 @@ export async function downloadPdfReport(
     doc.text(r.studentName, margin, sy);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(18);
+    doc.setFontSize(16);
     doc.setTextColor(30, 58, 138);
+    const studentGradeBand = getGradeFromPercentage(r.percentage);
     doc.text(
-      `${formatScore(r.totalAwarded)} / ${formatScore(r.totalPossible)} (${formatPercent(r.percentage)} · ${r.letterGrade})`,
+      `${formatScore(r.totalAwarded)} / ${formatScore(r.totalPossible)} (${formatPercent(r.percentage)})`,
       pageWidth - margin,
-      sy,
+      sy - 6,
+      { align: 'right' },
+    );
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(82, 82, 91);
+    doc.text(
+      `Grade ${studentGradeBand.grade} — ${studentGradeBand.division}`,
+      pageWidth - margin,
+      sy + 8,
       { align: 'right' },
     );
     sy += 16;

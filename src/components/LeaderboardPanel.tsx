@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import type { ClassSummaryStats } from '../types';
-import { formatPercent, formatScore } from '../utils/grading';
+import { formatPercent, formatScore, getGradeFromPercentage } from '../utils/grading';
 
 interface LeaderboardPanelProps {
   examTitle: string;
@@ -24,11 +24,15 @@ export function LeaderboardPanel({
   const rows = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     const filtered = normalized
-      ? stats.ranked.filter(
-          (entry) =>
+      ? stats.ranked.filter((entry) => {
+          const gradeBand = getGradeFromPercentage(entry.report.percentage);
+          return (
             entry.report.studentName.toLowerCase().includes(normalized) ||
-            entry.report.letterGrade.toLowerCase().includes(normalized),
-        )
+            gradeBand.grade.toLowerCase() === normalized ||
+            `grade ${gradeBand.grade}`.toLowerCase().includes(normalized) ||
+            gradeBand.division.toLowerCase().includes(normalized)
+          );
+        })
       : stats.ranked;
 
     const sorted = [...filtered];
@@ -76,7 +80,7 @@ export function LeaderboardPanel({
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#71717A]">Pass Rate (≥ 60%)</p>
+              <p className="text-xs text-[#71717A]">Pass Rate (≥ 35%)</p>
               <p className="mt-1 font-mono text-2xl font-semibold text-[#18181B] tabular-nums">
                 {formatPercent(stats.passRatePct)}
               </p>
@@ -93,7 +97,7 @@ export function LeaderboardPanel({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by student or grade..."
+            placeholder="Filter by student, grade, or class..."
             className="w-full rounded-md border border-[#E4E2DC] bg-white py-2 pr-3 pl-9 text-sm text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#1E3A8A] focus:outline-none"
           />
         </div>
@@ -132,7 +136,7 @@ export function LeaderboardPanel({
               <th className="px-3 py-3">Student</th>
               <th className="px-3 py-3 text-right">Score</th>
               <th className="px-3 py-3 w-44">Percentage</th>
-              <th className="px-3 py-3 text-center w-16">Grade</th>
+              <th className="px-3 py-3">Grade</th>
               <th className="hidden sm:table-cell px-3 py-3 text-right">Correct</th>
               <th className="hidden sm:table-cell px-3 py-3 text-right">Partial</th>
               <th className="hidden sm:table-cell px-3 py-3 text-right">Missed</th>
@@ -150,12 +154,7 @@ export function LeaderboardPanel({
               rows.map((entry) => {
                 const { report } = entry;
                 const missed = entry.incorrectCount + entry.unansweredCount;
-                const barColor =
-                  report.percentage >= 80
-                    ? 'bg-[#1E3A8A]'
-                    : report.percentage >= 60
-                      ? 'bg-[#92400E]'
-                      : 'bg-[#991B1B]';
+                const gradeBand = getGradeFromPercentage(report.percentage);
                 return (
                   <tr
                     key={report.submissionId}
@@ -181,7 +180,7 @@ export function LeaderboardPanel({
                       <div className="flex items-center gap-2.5">
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#ECEAE4]">
                           <div
-                            className={`h-full rounded-full ${barColor}`}
+                            className={`h-full rounded-full ${gradeBand.barClass}`}
                             style={{ width: `${Math.min(100, Math.max(0, report.percentage))}%` }}
                           />
                         </div>
@@ -190,8 +189,11 @@ export function LeaderboardPanel({
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5 text-center font-mono text-sm font-semibold text-[#18181B]">
-                      {report.letterGrade}
+                    <td className="px-3 py-3.5 whitespace-nowrap">
+                      <div className={`font-mono text-xs font-semibold ${gradeBand.textClass}`}>
+                        Grade {gradeBand.grade}
+                      </div>
+                      <div className="text-[11px] text-[#71717A]">{gradeBand.division}</div>
                     </td>
                     <td className="hidden sm:table-cell px-3 py-3.5 text-right font-mono text-xs text-[#166534] tabular-nums">
                       {entry.correctCount}

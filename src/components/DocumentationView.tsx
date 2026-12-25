@@ -4,6 +4,8 @@ import {
   formatDateReadable,
   formatPercent,
   formatScore,
+  getGradeFromPercentage,
+  GRADE_SCALE,
 } from '../utils/grading';
 import {
   downloadCsvReport,
@@ -129,7 +131,10 @@ export function DocumentationView({
                           {entry.report.studentName}
                         </span>
                         <span className="font-mono text-xs tabular-nums shrink-0">
-                          {formatPercent(entry.report.percentage)}
+                          {formatPercent(entry.report.percentage)}{' '}
+                          <span className={`font-semibold ${getGradeFromPercentage(entry.report.percentage).textClass}`}>
+                            {getGradeFromPercentage(entry.report.percentage).grade}
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -235,7 +240,7 @@ export function DocumentationView({
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-[#71717A]">Pass Rate (≥ 60%)</p>
+                      <p className="text-xs text-[#71717A]">Pass Rate (≥ 35%)</p>
                       <p className="mt-1 font-mono text-2xl font-semibold text-[#18181B] tabular-nums">
                         {formatPercent(stats.passRatePct)}
                       </p>
@@ -249,30 +254,43 @@ export function DocumentationView({
                 {/* Grade Distribution Bar Chart */}
                 <section className="grid grid-cols-1 gap-8 md:grid-cols-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#18181B]">Grade Distribution</h3>
+                    <h3 className="text-sm font-semibold text-[#18181B]">
+                      Percentage-Based Grade Distribution
+                    </h3>
                     <p className="mt-1 text-xs text-[#71717A]">
-                      Share of students falling into each letter band
+                      Grades are assigned strictly by percentage, not raw total marks
                     </p>
-                    <div className="mt-5 space-y-3">
+                    <div className="mt-5 space-y-3.5">
                       {stats.distribution.map((band) => {
+                        const scale = GRADE_SCALE.find((g) => g.grade === band.grade);
                         const widthPct = (band.count / maxDistCount) * 100;
                         return (
-                          <div key={band.label} className="grid grid-cols-[54px_1fr_36px] items-center gap-3 text-xs">
-                            <span className="font-medium text-[#18181B]">
-                              {band.label}{' '}
-                              <span className="text-[#A1A1AA] font-normal hidden sm:inline">
-                                {band.range.split('–')[0]}
+                          <div key={band.grade} className="space-y-1">
+                            <div className="flex items-baseline justify-between gap-2 text-xs">
+                              <span className="font-medium text-[#18181B]">
+                                <span className={`font-mono font-semibold ${scale?.textClass ?? ''}`}>
+                                  {band.label}
+                                </span>{' '}
+                                · {band.division}{' '}
+                                <span className="font-normal text-[#71717A]">
+                                  ({band.description})
+                                </span>
                               </span>
-                            </span>
-                            <div className="h-2.5 overflow-hidden rounded-full bg-[#F2F1EC]">
-                              <div
-                                className="h-full rounded-full bg-[#1E3A8A] transition-all duration-300"
-                                style={{ width: band.count > 0 ? `${Math.max(8, widthPct)}%` : '0%' }}
-                              />
+                              <span className="font-mono text-[#71717A] tabular-nums shrink-0">
+                                {band.range}
+                              </span>
                             </div>
-                            <span className="font-mono text-right text-[#52525B] tabular-nums">
-                              {band.count}
-                            </span>
+                            <div className="grid grid-cols-[1fr_32px] items-center gap-3 text-xs">
+                              <div className="h-2 overflow-hidden rounded-full bg-[#F2F1EC]">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${scale?.barClass ?? 'bg-[#1E3A8A]'}`}
+                                  style={{ width: band.count > 0 ? `${Math.max(8, widthPct)}%` : '0%' }}
+                                />
+                              </div>
+                              <span className="font-mono text-right text-[#52525B] tabular-nums">
+                                {band.count}
+                              </span>
+                            </div>
                           </div>
                         );
                       })}

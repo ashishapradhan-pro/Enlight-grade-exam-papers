@@ -8,20 +8,6 @@ import type {
   RankedStudentEntry,
 } from '../types';
 
-export function computeLetterGrade(pct: number): string {
-  if (pct >= 93) return 'A';
-  if (pct >= 90) return 'A-';
-  if (pct >= 87) return 'B+';
-  if (pct >= 83) return 'B';
-  if (pct >= 80) return 'B-';
-  if (pct >= 77) return 'C+';
-  if (pct >= 73) return 'C';
-  if (pct >= 70) return 'C-';
-  if (pct >= 67) return 'D+';
-  if (pct >= 60) return 'D';
-  return 'F';
-}
-
 export function formatScore(value: number): string {
   if (Number.isInteger(value)) return String(value);
   return value.toFixed(1).replace(/\.0$/, '');
@@ -41,6 +27,79 @@ export function deriveStatusFromScore(awarded: number, maxMarks: number, transcr
   return 'incorrect';
 }
 
+export interface GradeBand {
+  grade: 'A' | 'B' | 'C' | 'D' | 'E';
+  division: string;
+  range: string;
+  shortRange: string;
+  minPct: number;
+  description: string;
+  textClass: string;
+  barClass: string;
+}
+
+export const PASS_PERCENTAGE_THRESHOLD = 35;
+
+export const GRADE_SCALE: GradeBand[] = [
+  {
+    grade: 'A',
+    division: 'Distinction',
+    range: '75% and above',
+    shortRange: '75%+',
+    minPct: 75,
+    description: 'top marks',
+    textClass: 'text-[#166534]',
+    barClass: 'bg-[#166534]',
+  },
+  {
+    grade: 'B',
+    division: 'First Class',
+    range: '60% – 74%',
+    shortRange: '60–74%',
+    minPct: 60,
+    description: 'good, steady marks',
+    textClass: 'text-[#1E3A8A]',
+    barClass: 'bg-[#1E3A8A]',
+  },
+  {
+    grade: 'C',
+    division: 'Second Class',
+    range: '45% – 59%',
+    shortRange: '45–59%',
+    minPct: 45,
+    description: 'fair marks',
+    textClass: 'text-[#92400E]',
+    barClass: 'bg-[#B45309]',
+  },
+  {
+    grade: 'D',
+    division: 'Pass Class',
+    range: '35% – 44%',
+    shortRange: '35–44%',
+    minPct: 35,
+    description: 'lowest passing range',
+    textClass: 'text-[#9A3412]',
+    barClass: 'bg-[#C2410C]',
+  },
+  {
+    grade: 'E',
+    division: 'Fail',
+    range: 'Below 35%',
+    shortRange: '<35%',
+    minPct: 0,
+    description: 'needs re-exam or supplementary test',
+    textClass: 'text-[#991B1B]',
+    barClass: 'bg-[#991B1B]',
+  },
+];
+
+export function getGradeFromPercentage(percentage: number): GradeBand {
+  for (const band of GRADE_SCALE) {
+    if (percentage >= band.minPct) return band;
+  }
+  return GRADE_SCALE[GRADE_SCALE.length - 1];
+}
+
 export function recalculateStudentReport(
   report: GradedStudentReport,
   updatedQuestions: GradedQuestionResult[],
@@ -48,6 +107,7 @@ export function recalculateStudentReport(
   const totalPossible = updatedQuestions.reduce((sum, q) => sum + q.maxMarks, 0);
   const totalAwarded = Math.round(updatedQuestions.reduce((sum, q) => sum + q.awardedMarks, 0) * 10) / 10;
   const percentage = totalPossible > 0 ? Math.round((totalAwarded / totalPossible) * 1000) / 10 : 0;
+  const gradeBand = getGradeFromPercentage(percentage);
 
   return {
     ...report,
@@ -55,7 +115,8 @@ export function recalculateStudentReport(
     totalAwarded,
     totalPossible,
     percentage,
-    letterGrade: computeLetterGrade(percentage),
+    letterGrade: gradeBand.grade,
+    gradeLabel: gradeBand.division,
   };
 }
 
@@ -121,16 +182,18 @@ export function computeClassSummary(
   const highestPct = studentCount > 0 ? sortedReports[0].percentage : 0;
   const lowestScore = studentCount > 0 ? sortedReports[studentCount - 1].totalAwarded : 0;
   const lowestPct = studentCount > 0 ? sortedReports[studentCount - 1].percentage : 0;
-  const passCount = sortedReports.filter((r) => r.percentage >= 60).length;
+  const passCount = sortedReports.filter((r) => r.percentage >= PASS_PERCENTAGE_THRESHOLD).length;
   const passRatePct = studentCount > 0 ? (passCount / studentCount) * 100 : 0;
 
-  const distribution = [
-    { label: 'A', range: '90–100%', count: sortedReports.filter((r) => r.percentage >= 90).length },
-    { label: 'B', range: '80–89%', count: sortedReports.filter((r) => r.percentage >= 80 && r.percentage < 90).length },
-    { label: 'C', range: '70–79%', count: sortedReports.filter((r) => r.percentage >= 70 && r.percentage < 80).length },
-    { label: 'D', range: '60–69%', count: sortedReports.filter((r) => r.percentage >= 60 && r.percentage < 70).length },
-    { label: 'F', range: '0–59%', count: sortedReports.filter((r) => r.percentage < 60).length },
-  ];
+  const distribution = GRADE_SCALE.map((band) => ({
+    label: `Grade ${band.grade}`,
+    grade: band.grade,
+    division: band.division,
+    range: band.range,
+    description: band.description,
+    count: sortedReports.filter((r) => getGradeFromPercentage(r.percentage).grade === band.grade)
+      .length,
+  }));
 
   const questionMetrics: QuestionClassMetric[] = rubric.questions.map((rubricQ) => {
     const qScores: number[] = [];
